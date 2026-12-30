@@ -67,7 +67,7 @@ pub mod features {
         ) -> Result<<Self as TypedValueParser>::Value, clap::Error> {
             let mut features = F::new();
             let value = value.to_str().ok_or_else(|| {
-                clap::Error::raw(ErrorKind::InvalidUtf8, "Invalid UTF-8 in argument")
+                clap::Error::raw(ErrorKind::InvalidUtf8, "Invalid UTF-8 in argument\n")
             })?;
 
             for keyword in value.split(',') {
@@ -83,7 +83,7 @@ pub mod features {
                 if keyword.is_empty() {
                     return Err(clap::Error::raw(
                         ErrorKind::InvalidValue,
-                        "Empty keyword in list",
+                        "Empty keyword in list\n",
                     ));
                 }
 
@@ -106,6 +106,7 @@ pub mod features {
                                 msg.push_str(", ");
                                 msg.push_str(keyword);
                             }
+                            msg.push('\n');
                             clap::Error::raw(ErrorKind::InvalidValue, msg)
                         })?
                         .0;
@@ -387,5 +388,18 @@ mod tests {
     #[test]
     fn cli_ok() {
         get_cmd().debug_assert();
+    }
+
+    #[test]
+    fn feature_errors_end_with_one_newline() {
+        for (value, message) in [("spam", "Unknown keyword"), ("name,", "Empty keyword")] {
+            let error = get_cmd()
+                .try_get_matches_from(["rgbobj", "-y", value, "foo.o"])
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains(message), "{:?}", error);
+            assert!(error.ends_with('\n'), "{:?}", error);
+            assert!(!error.ends_with("\n\n"), "{:?}", error);
+        }
     }
 }
